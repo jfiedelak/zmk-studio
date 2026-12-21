@@ -17,6 +17,7 @@ export type KeyPosition = PropsWithChildren<{
   r?: number;
   rx?: number;
   ry?: number;
+  isoNotchLeft?: number;
 }>;
 
 export type LayoutZoom = number | "auto";

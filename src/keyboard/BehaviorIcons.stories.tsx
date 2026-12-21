@@ -112,6 +112,41 @@ const Showcase = () => {
             </Key>
           ))}
         </div>
+        <div className="relative h-[96px] w-[140px]">
+          <div className="absolute left-0 top-0">
+            <Key width={1} height={1} oneU={48} header="Key Press">
+              <BehaviorKeyContent
+                behaviorDisplayName="Key Press"
+                param1={hid_usage_from_page_and_id(7, 48)}
+                param2={0}
+              />
+            </Key>
+          </div>
+          <div className="absolute left-[10px] top-[48px]">
+            <Key width={1} height={1} oneU={48} header="Key Press">
+              <BehaviorKeyContent
+                behaviorDisplayName="Key Press"
+                param1={hid_usage_from_page_and_id(7, 50)}
+                param2={0}
+              />
+            </Key>
+          </div>
+          <div className="absolute left-[58px] top-0">
+            <Key
+              width={1.4}
+              height={2}
+              oneU={48}
+              header="Key Press"
+              isoNotchLeft={0.2}
+            >
+              <BehaviorKeyContent
+                behaviorDisplayName="Key Press"
+                param1={hid_usage_from_page_and_id(7, 40)}
+                param2={0}
+              />
+            </Key>
+          </div>
+        </div>
       </div>
     </KeycapLayoutContext.Provider>
   );
