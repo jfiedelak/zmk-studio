@@ -247,7 +247,7 @@ function noTransportsOptionsPrompt() {
           </li>
           <li>
             Download our{" "}
-            <ExternalLink href="/download">
+            <ExternalLink href="./download.html">
               cross platform application
             </ExternalLink>
             .

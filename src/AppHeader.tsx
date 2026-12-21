@@ -12,12 +12,20 @@ import { useModalRef } from "./misc/useModalRef";
 import { LockStateContext } from "./rpc/LockStateContext";
 import { LockState } from "@zmkfirmware/zmk-studio-ts-client/core";
 import { ConnectionContext } from "./rpc/ConnectionContext";
-import { ChevronDown, Undo2, Redo2, Save, Trash2 } from "lucide-react";
+import { ChevronDown, Globe, Undo2, Redo2, Save, Trash2 } from "lucide-react";
 import { Tooltip } from "./misc/Tooltip";
 import { GenericModal } from "./GenericModal";
+import {
+  KEYCAP_LAYOUTS,
+  KEYCAP_LAYOUT_IDS,
+  KeycapLayoutId,
+  isKeycapLayoutId,
+} from "./keyboard/keycap-layouts";
 
 export interface AppHeaderProps {
   connectedDeviceLabel?: string;
+  keycapLayout?: KeycapLayoutId;
+  onKeycapLayoutChange?: (layout: KeycapLayoutId) => void;
   onSave?: () => void | Promise<void>;
   onDiscard?: () => void | Promise<void>;
   onUndo?: () => Promise<void>;
@@ -30,6 +38,8 @@ export interface AppHeaderProps {
 
 export const AppHeader = ({
   connectedDeviceLabel,
+  keycapLayout = "us",
+  onKeycapLayoutChange,
   canRedo,
   canUndo,
   onRedo,
@@ -67,7 +77,11 @@ export const AppHeader = ({
   return (
     <header className="top-0 left-0 right-0 grid grid-cols-[1fr_auto_1fr] items-center justify-between h-10 max-w-full">
       <div className="flex px-3 items-center gap-1">
-        <img src="/zmk.svg" alt="ZMK Logo" className="h-8 rounded" />
+        <img
+          src={`${import.meta.env.BASE_URL}zmk.svg`}
+          alt="ZMK Logo"
+          className="h-8 rounded"
+        />
         <p>Studio</p>
       </div>
       <GenericModal ref={showSettingsRef} className="max-w-[50vw]">
@@ -122,7 +136,39 @@ export const AppHeader = ({
           </Menu>
         </Popover>
       </MenuTrigger>
-      <div className="flex justify-end gap-1 px-2">
+      <div className="flex justify-end items-center gap-1 px-2">
+        {onKeycapLayoutChange && (
+          <label
+            title="Keycap Layout (visual overlay only)"
+            className="flex items-center gap-1 mr-1 px-1.5 h-7 rounded bg-base-200 hover:bg-base-300 transition-colors cursor-pointer"
+          >
+            <Globe
+              className="w-3.5 h-3.5 shrink-0 opacity-75"
+              aria-hidden="true"
+            />
+            <span className="sr-only">Keycap Layout</span>
+            <select
+              aria-label="Keycap Layout"
+              value={keycapLayout}
+              onChange={(e) => {
+                if (isKeycapLayoutId(e.target.value)) {
+                  onKeycapLayoutChange(e.target.value);
+                }
+              }}
+              className="bg-transparent text-[12px] leading-none outline-none cursor-pointer pr-0.5 text-base-content"
+            >
+              {KEYCAP_LAYOUT_IDS.map((id) => (
+                <option
+                  key={id}
+                  value={id}
+                  className="bg-base-100 text-base-content"
+                >
+                  {KEYCAP_LAYOUTS[id].label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {onUndo && (
           <Tooltip label="Undo">
             <Button

@@ -1,14 +1,21 @@
 {
     "Key Press": {"short": ""},
+    "OS Key": {"short": "OS"},
+    "Bluetooth": {"short": ""},
+    "BLE Profile + Output": {"short": ""},
+    "2.4 GHz Dongle / Pair": {"short": ""},
+    "RGB & Battery": {"short": "RGB"},
+    "Matter Switch": {"short": "Thread"},
     "Bootloader": {"short": "Bootloadr"},
     "External Power": {"short": "Ext Pwr"},
     "Grave/Escape": {"short": "Grv/Esc"},
     "Key Repeat": {"short": "Key Rept"},
     "Key Toggle": {"short": "Key Togg"},
     "Momentary Layer": {"short": "MLayer"},
-    "Output Selection": {"short": "OutputSel"},
+    "None": {"short": ""},
+    "Output Selection": {"short": ""},
     "Sticky Key": {"short": "Stcky Key"},
     "Studio Unlock": {"short": "Unlock"},
     "Toggle Layer": {"short": "Togg Layr"},
-    "Transparent": {"short": "Transprnt"}
+    "Transparent": {"short": ""}
 }

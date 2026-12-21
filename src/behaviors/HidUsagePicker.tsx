@@ -19,6 +19,11 @@ import {
 } from "../hid-usages";
 import { useCallback, useMemo } from "react";
 import { ChevronDown } from "lucide-react";
+import { useKeycapLayout } from "../keyboard/KeycapLayoutContext";
+import {
+  KEYCAP_LAYOUTS,
+  getKeycapLayoutOverride,
+} from "../keyboard/keycap-layouts";
 
 export interface HidUsagePage {
   id: number;
@@ -37,6 +42,7 @@ type UsageSectionProps = HidUsagePage;
 
 const UsageSection = ({ id, min, max }: UsageSectionProps) => {
   const info = useMemo(() => hid_usage_page_get_ids(id), [id]);
+  const keycapLayout = useKeycapLayout();
 
   let usages = useMemo(() => {
     let usages = info?.UsageIds || [];
@@ -55,14 +61,40 @@ const UsageSection = ({ id, min, max }: UsageSectionProps) => {
     <Section id={id}>
       <Header className="text-base-content/50">{info?.Name}</Header>
       <Collection items={usages}>
-        {(i) => (
-          <ListBoxItem
-            className="rac-hover:bg-base-300 pl-3 relative rac-focus:bg-base-300 cursor-default select-none rac-selected:before:content-['✔'] before:absolute before:left-[0] before:top-[0]"
-            id={hid_usage_from_page_and_id(id, i.Id)}
-          >
-            {i.Name}
-          </ListBoxItem>
-        )}
+        {(i) => {
+          const override = getKeycapLayoutOverride(keycapLayout, id, i.Id);
+          const displayLabel = override
+            ? [
+                override.short,
+                override.shift ? override.shift : null,
+                override.alt ? override.alt : null,
+              ]
+                .filter(Boolean)
+                .join(" / ")
+            : null;
+          const textValue = displayLabel
+            ? `${displayLabel} (${i.Name})`
+            : i.Name;
+
+          return (
+            <ListBoxItem
+              className="rac-hover:bg-base-300 pl-3 relative rac-focus:bg-base-300 cursor-default select-none rac-selected:before:content-['✔'] before:absolute before:left-[0] before:top-[0]"
+              id={hid_usage_from_page_and_id(id, i.Id)}
+              textValue={textValue}
+            >
+              {displayLabel ? (
+                <span>
+                  <span className="font-medium">{displayLabel}</span>{" "}
+                  <span className="opacity-60">
+                    ({KEYCAP_LAYOUTS[keycapLayout].shortLabel}: {i.Name})
+                  </span>
+                </span>
+              ) : (
+                i.Name
+              )}
+            </ListBoxItem>
+          );
+        }}
       </Collection>
     </Section>
   );

@@ -56,7 +56,7 @@ export const Key = ({
       }}
       onClick={onClick}
     >
-      <div className={`absolute text-xs ${selected ? "text-primary-content" : "z1text-base-content"} opacity-80 top-1 text-nowrap left-1/2 font-light -translate-x-1/2 text-center`}>{shortenHeader(header)}</div>
+      <div className={`absolute text-xs ${selected ? "text-primary-content" : "text-base-content"} opacity-75 top-[3px] text-nowrap left-1/2 font-medium -translate-x-1/2 text-center pointer-events-none`}>{shortenHeader(header)}</div>
       {children}
     </button>
   );
