@@ -59,9 +59,10 @@ jobs:
           node-version: "20"
           cache: "npm"
 
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
+      - name: Install Rust 1.88.0
+        uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: "1.88.0"
           targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - name: Rust cache
