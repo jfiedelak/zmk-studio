@@ -3,11 +3,17 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { RpcTransport } from "@zmkfirmware/zmk-studio-ts-client/transport/index";
 import { UserCancelledError } from "@zmkfirmware/zmk-studio-ts-client/transport/errors";
 import type { AvailableDevice } from "./tauri/index";
-import { Bluetooth, RefreshCw } from "lucide-react";
+import { Bluetooth, RefreshCw, Trash2, Usb } from "lucide-react";
 import { Key, ListBox, ListBoxItem, Selection } from "react-aria-components";
 import { useModalRef } from "./misc/useModalRef";
 import { ExternalLink } from "./misc/ExternalLink";
 import { GenericModal } from "./GenericModal";
+import {
+  forgetSerialPort,
+  getPortKey,
+  getRememberedPortName,
+  openSerialPort,
+} from "./rpc/webSerial";
 
 export type TransportFactory = {
   label: string;
@@ -187,6 +193,59 @@ function simpleDevicePicker(
     };
   }, [selectedTransport]);
 
+  const [rememberedPorts, setRememberedPorts] = useState<
+    Array<{ port: SerialPort; key: string; storageLabel: string; name: string }>
+  >([]);
+
+  const loadRememberedPorts = useCallback(async () => {
+    if (!navigator.serial?.getPorts) return;
+    try {
+      const ports = await navigator.serial.getPorts();
+      const countByKey = new Map<string, number>();
+      for (const port of ports) {
+        const key = getPortKey(port);
+        countByKey.set(key, (countByKey.get(key) || 0) + 1);
+      }
+
+      const idxByKey = new Map<string, number>();
+      const mapped = ports.map((port) => {
+        const info = port.getInfo();
+        const decimalBase =
+          (info.usbVendorId?.toLocaleString() || "") +
+          ":" +
+          (info.usbProductId?.toLocaleString() || "");
+        const key = getPortKey(port);
+        const portNum = (idxByKey.get(key) || 0) + 1;
+        idxByKey.set(key, portNum);
+        const totalForKey = countByKey.get(key) || 1;
+        const storageLabel = `${decimalBase}#${portNum}`;
+        const remembered = getRememberedPortName(storageLabel);
+        const suffix = totalForKey > 1 ? ` · Port ${portNum}` : "";
+        let name: string;
+        if (remembered === "__NO_RPC__") {
+          name = `USB Serial (${key})${suffix} · Debug / No RPC`;
+        } else if (remembered) {
+          name = `${remembered} (${key})${suffix} · ZMK Studio`;
+        } else {
+          name = `USB Serial (${key})${suffix}`;
+        }
+        return {
+          port,
+          key,
+          storageLabel,
+          name,
+        };
+      });
+      setRememberedPorts(mapped);
+    } catch {
+      // ignore getPorts errors
+    }
+  }, []);
+
+  useEffect(() => {
+    loadRememberedPorts();
+  }, [selectedTransport, loadRememberedPorts]);
+
   let connections = transports.map((t) => (
     <li key={t.label} className="list-none">
       <button
@@ -199,9 +258,66 @@ function simpleDevicePicker(
     </li>
   ));
   return (
-    <div>
-      <p className="text-sm">Select a connection type.</p>
-      <ul className="flex gap-2 pt-2">{connections}</ul>
+    <div className="flex flex-col gap-3">
+      {rememberedPorts.length > 0 && (
+        <div>
+          <p className="text-[12px] opacity-75 mb-1">Remembered USB Devices:</p>
+          <p className="text-[10px] opacity-55 mb-1.5">
+            Ports are auto-labeled after connecting (ZMK Studio vs. Debug / No
+            RPC). Use the trash icon to forget a port.
+          </p>
+          <ul className="flex flex-col gap-1">
+            {rememberedPorts.map((entry) => (
+              <li
+                key={entry.storageLabel}
+                className="list-none flex items-center gap-1"
+              >
+                <button
+                  type="button"
+                  className="flex-1 flex items-center gap-2 px-2 py-1.5 rounded bg-base-200 hover:bg-primary hover:text-primary-content transition-colors text-left text-[12px]"
+                  onClick={async () => {
+                    try {
+                      const transport = await openSerialPort(
+                        entry.port,
+                        entry.storageLabel
+                      );
+                      onTransportCreated(transport);
+                    } catch (e) {
+                      console.error(e);
+                      if (e instanceof Error) {
+                        alert(e.message);
+                      }
+                    }
+                  }}
+                >
+                  <Usb className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{entry.name}</span>
+                </button>
+                <button
+                  type="button"
+                  title="Forget this USB port"
+                  aria-label={`Forget ${entry.name}`}
+                  className="p-1.5 rounded bg-base-200 hover:bg-red-500/20 hover:text-red-500 transition-colors shrink-0"
+                  onClick={async () => {
+                    try {
+                      await forgetSerialPort(entry.port, entry.storageLabel);
+                    } catch (e) {
+                      console.error("Failed to forget serial port", e);
+                    }
+                    await loadRememberedPorts();
+                  }}
+                >
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div>
+        <p className="text-[12px] opacity-75">Select a connection type.</p>
+        <ul className="flex gap-2 pt-2">{connections}</ul>
+      </div>
       {selectedTransport && availableDevices && (
         <ul>
           {availableDevices.map((d) => (

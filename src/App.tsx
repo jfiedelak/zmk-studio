@@ -31,6 +31,7 @@ import { AppFooter } from "./AppFooter";
 import { AboutModal } from "./AboutModal";
 import { LicenseNoticeModal } from "./misc/LicenseNoticeModal";
 import { useLocalStorageState } from "./misc/useLocalStorageState";
+import { rememberPortName } from "./rpc/webSerial";
 import { KeycapLayoutContext } from "./keyboard/KeycapLayoutContext";
 import {
   KeycapLayoutId,
@@ -137,11 +138,12 @@ async function connect(
   transport: RpcTransport,
   setConn: Dispatch<ConnectionState>,
   setConnectedDeviceName: Dispatch<string | undefined>,
-  signal: AbortSignal
+  abortController: AbortController
 ) {
-  let conn = await create_rpc_connection(transport, { signal });
+  const signal = abortController.signal;
+  const conn = await create_rpc_connection(transport, { signal });
 
-  let details = await Promise.race([
+  const details = await Promise.race([
     call_rpc(conn, { core: { getDeviceInfo: true } })
       .then((r) => r?.core?.getDeviceInfo)
       .catch((e) => {
@@ -152,9 +154,26 @@ async function connect(
   ]);
 
   if (!details) {
-    // TODO: Show a proper toast/alert not using `window.alert`
-    window.alert("Failed to connect to the chosen device");
+    // Release the underlying transport/port so retrying works without reloading (#182)
+    try {
+      await conn.request_writable.close();
+    } catch {
+      // ignore close errors on failed connect
+    }
+    abortController.abort("Failed initial RPC");
+    transport.abortController?.abort("Failed initial RPC");
+    if (transport.label) {
+      rememberPortName(transport.label, "__NO_RPC__");
+    }
+    window.alert(
+      "This port did not respond to ZMK Studio RPC (it may be the debug serial port). Try the other port."
+    );
     return;
+  }
+
+  // Remember the friendly device name for previously authorized USB ports (#183)
+  if (transport.label && details.name) {
+    rememberPortName(transport.label, details.name);
   }
 
   listen_for_notifications(conn.notification_readable, signal)
@@ -292,9 +311,9 @@ function App() {
     (t: RpcTransport) => {
       const ac = new AbortController();
       setConnectionAbort(ac);
-      connect(t, setConn, setConnectedDeviceName, ac.signal);
+      connect(t, setConn, setConnectedDeviceName, ac);
     },
-    [setConn, setConnectedDeviceName, setConnectedDeviceName]
+    [setConn, setConnectedDeviceName]
   );
 
   return (

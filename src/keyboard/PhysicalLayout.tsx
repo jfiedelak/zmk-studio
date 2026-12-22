@@ -144,7 +144,7 @@ export const PhysicalLayout = ({
 
   return (
     <div
-      className="relative"
+      className="relative shrink-0"
       style={{
         height: bottomMost * oneU + "px",
         width: rightMost * oneU + "px",

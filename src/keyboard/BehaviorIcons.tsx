@@ -248,6 +248,33 @@ export const BehaviorKeyContent = ({
         />
       );
 
+    case "Layer-Tap":
+      return (
+        <span className="flex flex-col items-center justify-center leading-none gap-0.5 w-full h-full px-0.5 py-1 select-none">
+          <span className="inline-flex items-center gap-0.5 text-[7.5px] font-semibold opacity-70 leading-none">
+            <Layers className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+            <span>L{param1}</span>
+          </span>
+          <span className="w-5 border-t border-current opacity-20" />
+          <span className="text-[10px] font-medium leading-none flex items-center justify-center max-w-full overflow-hidden">
+            <HidUsageLabel hid_usage={param2} />
+          </span>
+        </span>
+      );
+
+    case "Mod-Tap":
+      return (
+        <span className="flex flex-col items-center justify-center leading-none gap-0.5 w-full h-full px-0.5 py-1 select-none">
+          <span className="text-[7.5px] font-semibold opacity-70 leading-none flex items-center justify-center max-w-full overflow-hidden">
+            <HidUsageLabel hid_usage={param1} />
+          </span>
+          <span className="w-5 border-t border-current opacity-20" />
+          <span className="text-[10px] font-medium leading-none flex items-center justify-center max-w-full overflow-hidden">
+            <HidUsageLabel hid_usage={param2} />
+          </span>
+        </span>
+      );
+
     case "OS Key":
       return <HidUsageLabel hid_usage={param1} />;
 

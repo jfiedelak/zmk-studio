@@ -49,10 +49,11 @@ export const BehaviorBindingPicker = ({
   const [param1, setParam1] = useState<number | undefined>(binding.param1);
   const [param2, setParam2] = useState<number | undefined>(binding.param2);
 
-  const metadata = useMemo(
-    () => behaviors.find((b) => b.id == behaviorId)?.metadata,
+  const selectedBehavior = useMemo(
+    () => behaviors.find((b) => b.id == behaviorId),
     [behaviorId, behaviors]
   );
+  const metadata = selectedBehavior?.metadata;
 
   const sortedBehaviors = useMemo(
     () => behaviors.sort((a, b) => a.displayName.localeCompare(b.displayName)),
@@ -120,6 +121,7 @@ export const BehaviorBindingPicker = ({
       </div>
       {metadata && (
         <BehaviorParametersPicker
+          behaviorDisplayName={selectedBehavior?.displayName}
           metadata={metadata}
           param1={param1}
           param2={param2}

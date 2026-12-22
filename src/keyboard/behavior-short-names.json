@@ -11,6 +11,8 @@
     "Grave/Escape": {"short": "Grv/Esc"},
     "Key Repeat": {"short": "Key Rept"},
     "Key Toggle": {"short": "Key Togg"},
+    "Layer-Tap": {"short": ""},
+    "Mod-Tap": {"short": ""},
     "Momentary Layer": {"short": "MLayer"},
     "None": {"short": ""},
     "Output Selection": {"short": ""},

@@ -3,6 +3,7 @@ import { ParameterValuePicker } from "./ParameterValuePicker";
 import { validateValue } from "./parameters";
 
 export interface BehaviorParametersPickerProps {
+  behaviorDisplayName?: string;
   param1?: number;
   param2?: number;
   metadata: BehaviorBindingParametersSet[];
@@ -12,6 +13,7 @@ export interface BehaviorParametersPickerProps {
 }
 
 export const BehaviorParametersPicker = ({
+  behaviorDisplayName,
   param1,
   param2,
   metadata,
@@ -23,6 +25,7 @@ export const BehaviorParametersPicker = ({
     return (
       <div>
         <ParameterValuePicker
+          behaviorDisplayName={behaviorDisplayName}
           values={metadata.flatMap((m) => m.param1)}
           onValueChanged={onParam1Changed}
           layers={layers}
@@ -40,6 +43,7 @@ export const BehaviorParametersPicker = ({
     return (
       <>
         <ParameterValuePicker
+          behaviorDisplayName={behaviorDisplayName}
           values={metadata.flatMap((m) => m.param1)}
           value={param1}
           layers={layers}
@@ -47,6 +51,7 @@ export const BehaviorParametersPicker = ({
         />
         {(set?.param2?.length || 0) > 0 && (
           <ParameterValuePicker
+            behaviorDisplayName={behaviorDisplayName}
             values={set!.param2}
             value={param2}
             layers={layers}

@@ -19,6 +19,16 @@ Extended fork of **[`zmkfirmware/zmk-studio`](https://github.com/zmkfirmware/zmk
   - *Note:* `Fn` (firmware-local momentary layer key) sends no HID event; on Windows, `AltGr` reports `LCtrl` + `RAlt`.
 - **Realistic L-shaped ISO Enter Key:**
   - Dynamically detected from neighboring keys (e.g. `0.20u` notch on Womier SK75 / Rainy 75, `0.25u` on standard ISO), with matching `clip-path`, light/dark fill, and crisp hover border.
+- **VIA-style Grid / List Picker for All Behaviors:**
+  - `Key Press` offers a searchable **Grid | List** picker with categories (`Basic`, `Numpad`, `Media & Apps`, `Contact`, `F13+ / Other`), live layout overlay, and icons.
+  - Constant-value behaviors (`RGB & Battery`, `BLE Profile + Output`, `Bluetooth`, `Output Selection`, `Matter Switch`, `OS Key`, etc.) also provide the same **Grid | List** switcher with icon tiles.
+- **Layer-Tap & Mod-Tap Display, Zoom/Pan & Keymap Export/Import:**
+  - Shows both Hold & Tap parameters cleanly on 1u keys for `Layer-Tap` and `Mod-Tap`.
+  - Zoom **`−` / `+` / `Auto` / Reset** toolbar plus **drag-pan** on the keyboard canvas.
+  - Portable **JSON Export / Import** (maps behaviors by `displayName`, leaves changes unsaved until you click **Save**).
+- **Reliable Web Serial Reconnect (`#182` / `#183`):**
+  - Releases failed serial ports immediately on RPC timeout so retrying never hangs.
+  - Lists previously authorized USB ports with auto-detected **`ZMK Studio`** vs. **`Debug / No RPC`** labels and a trash button (`port.forget()`) to remove unwanted interfaces.
 - **Offline Icons & Overflow Protection (`lucide-react` + inline SVG, no external CDNs):**
   - Custom inline **`2.4G`** SVG badge (`&rf_24g`, `OUT_24G`)
   - Bluetooth profiles (`&bt`, `&bt_sel_ble`, `OUT_BLE`), USB (`OUT_USB`), Studio Unlock (`&studio_unlock`)

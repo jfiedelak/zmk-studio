@@ -4,8 +4,10 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import { Download, RotateCcw, Upload, ZoomIn, ZoomOut } from "lucide-react";
 
 import { Request } from "@zmkfirmware/zmk-studio-ts-client";
 import { call_rpc } from "../rpc/logging";
@@ -177,6 +179,77 @@ export default function Keyboard() {
   const [keymapScale, setKeymapScale] = useLocalStorageState<LayoutZoom>("keymapScale", "auto", {
     deserialize: deserializeLayoutZoom,
   });
+
+  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const dragStateRef = useRef<{
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+  } | null>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
+
+  const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
+
+  const stepZoom = useCallback(
+    (delta: number) => {
+      setKeymapScale((prev) => {
+        const current = typeof prev === "number" ? prev : 1;
+        let idx = ZOOM_STEPS.findIndex((s) => s >= current - 0.001);
+        if (idx === -1) idx = ZOOM_STEPS.length - 1;
+        const nextIdx = Math.max(0, Math.min(ZOOM_STEPS.length - 1, idx + delta));
+        return ZOOM_STEPS[nextIdx];
+      });
+    },
+    [setKeymapScale]
+  );
+
+  const resetView = useCallback(() => {
+    setKeymapScale("auto");
+    setPan({ x: 0, y: 0 });
+  }, [setKeymapScale]);
+
+  const onCanvasPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0) return;
+      if ((e.target as HTMLElement).closest("button, select, input, label")) {
+        return;
+      }
+      dragStateRef.current = {
+        startX: e.clientX,
+        startY: e.clientY,
+        origX: pan.x,
+        origY: pan.y,
+      };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    [pan]
+  );
+
+  const onCanvasPointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const ds = dragStateRef.current;
+      if (!ds) return;
+      setPan({
+        x: ds.origX + (e.clientX - ds.startX),
+        y: ds.origY + (e.clientY - ds.startY),
+      });
+    },
+    []
+  );
+
+  const onCanvasPointerUp = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!dragStateRef.current) return;
+      dragStateRef.current = null;
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore if already released
+      }
+    },
+    []
+  );
 
   const [selectedLayerIndex, setSelectedLayerIndex] = useState<number>(0);
   const [selectedKeyPosition, setSelectedKeyPosition] = useState<
@@ -490,6 +563,126 @@ export default function Keyboard() {
     [conn, undoRedo, keymap]
   );
 
+  const exportKeymap = useCallback(() => {
+    if (!keymap) return;
+    const payload = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      layers: keymap.layers.map((layer) => ({
+        name: layer.name || "",
+        bindings: layer.bindings.map((b) => ({
+          behavior: behaviors[b.behaviorId]?.displayName || String(b.behaviorId),
+          param1: b.param1,
+          param2: b.param2,
+        })),
+      })),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const date = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `zmk-studio-keymap-${date}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [keymap, behaviors]);
+
+  const importKeymapFile = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file || !conn.conn || !keymap) return;
+
+      try {
+        const parsed = JSON.parse(await file.text());
+        if (!parsed || !Array.isArray(parsed.layers)) {
+          alert("Invalid keymap JSON file (missing layers array).");
+          return;
+        }
+
+        const behaviorByName = new Map<string, number>();
+        for (const b of Object.values(behaviors)) {
+          if (b.displayName) {
+            behaviorByName.set(b.displayName, b.id);
+          }
+        }
+
+        let applied = 0;
+        let skipped = 0;
+        const maxLayers = Math.min(parsed.layers.length, keymap.layers.length);
+
+        for (let li = 0; li < maxLayers; li++) {
+          const srcLayer = parsed.layers[li];
+          const dstLayer = keymap.layers[li];
+          if (!Array.isArray(srcLayer?.bindings)) continue;
+
+          if (
+            typeof srcLayer.name === "string" &&
+            srcLayer.name !== dstLayer.name
+          ) {
+            await call_rpc(conn.conn, {
+              keymap: { setLayerProps: { layerId: dstLayer.id, name: srcLayer.name } },
+            });
+          }
+
+          const maxKeys = Math.min(
+            srcLayer.bindings.length,
+            dstLayer.bindings.length
+          );
+          for (let ki = 0; ki < maxKeys; ki++) {
+            const sb = srcLayer.bindings[ki];
+            const behaviorId =
+              typeof sb?.behavior === "string"
+                ? behaviorByName.get(sb.behavior)
+                : undefined;
+            if (behaviorId === undefined) {
+              skipped++;
+              continue;
+            }
+            const binding: BehaviorBinding = {
+              behaviorId,
+              param1: Number(sb.param1) || 0,
+              param2: Number(sb.param2) || 0,
+            };
+            const resp = await call_rpc(conn.conn, {
+              keymap: {
+                setLayerBinding: {
+                  layerId: dstLayer.id,
+                  keyPosition: ki,
+                  binding,
+                },
+              },
+            });
+            if (
+              resp.keymap?.setLayerBinding ===
+              SetLayerBindingResponse.SET_LAYER_BINDING_RESP_OK
+            ) {
+              applied++;
+            } else {
+              skipped++;
+            }
+          }
+        }
+
+        const refreshed = await call_rpc(conn.conn, {
+          keymap: { getKeymap: true },
+        });
+        if (refreshed.keymap?.getKeymap) {
+          setKeymap(refreshed.keymap.getKeymap);
+        }
+        alert(
+          `Keymap imported: ${applied} binding(s) applied, ${skipped} skipped. Review and click Save to persist.`
+        );
+      } catch (err) {
+        console.error("Import failed", err);
+        alert("Failed to import keymap JSON.");
+      }
+    },
+    [conn, keymap, behaviors, setKeymap]
+  );
+
   useEffect(() => {
     if (!keymap?.layers) return;
 
@@ -530,33 +723,101 @@ export default function Keyboard() {
         )}
       </div>
       {layouts && keymap && behaviors && (
-        <div className="p-2 col-start-2 row-start-1 grid items-center justify-center relative min-w-0">
-          <KeymapComp
-            keymap={keymap}
-            layout={layouts[selectedPhysicalLayoutIndex]}
-            behaviors={behaviors}
-            scale={keymapScale}
-            selectedLayerIndex={selectedLayerIndex}
-            selectedKeyPosition={selectedKeyPosition}
-            onKeyPositionClicked={setSelectedKeyPosition}
-          />
-          <select
-            className="absolute top-2 right-2 h-8 rounded px-2"
-            value={keymapScale}
-            onChange={(e) => {
-              const value = deserializeLayoutZoom(e.target.value);
-              setKeymapScale(value);
+        <div
+          className="p-2 col-start-2 row-start-1 flex items-center justify-center relative min-w-0 min-h-0 overflow-hidden cursor-grab active:cursor-grabbing"
+          onPointerDown={onCanvasPointerDown}
+          onPointerMove={onCanvasPointerMove}
+          onPointerUp={onCanvasPointerUp}
+          onPointerCancel={onCanvasPointerUp}
+        >
+          <div
+            className="w-full h-full flex items-center justify-center min-w-0 min-h-0"
+            style={{
+              transform: `translate(${pan.x}px, ${pan.y}px)`,
             }}
           >
-            <option value="auto">Auto</option>
-            <option value={0.25}>25%</option>
-            <option value={0.5}>50%</option>
-            <option value={0.75}>75%</option>
-            <option value={1}>100%</option>
-            <option value={1.25}>125%</option>
-            <option value={1.5}>150%</option>
-            <option value={2}>200%</option>
-          </select>
+            <KeymapComp
+              keymap={keymap}
+              layout={layouts[selectedPhysicalLayoutIndex]}
+              behaviors={behaviors}
+              scale={keymapScale}
+              selectedLayerIndex={selectedLayerIndex}
+              selectedKeyPosition={selectedKeyPosition}
+              onKeyPositionClicked={setSelectedKeyPosition}
+            />
+          </div>
+          <div className="absolute top-2 left-2 flex items-center gap-1">
+            <button
+              type="button"
+              onClick={exportKeymap}
+              title="Export keymap as JSON"
+              className="h-7 px-2 rounded bg-base-100 hover:bg-base-200 inline-flex items-center gap-1 text-[11px] font-medium shadow-sm"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              Export
+            </button>
+            <button
+              type="button"
+              onClick={() => importInputRef.current?.click()}
+              title="Import keymap from JSON"
+              className="h-7 px-2 rounded bg-base-100 hover:bg-base-200 inline-flex items-center gap-1 text-[11px] font-medium shadow-sm"
+            >
+              <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+              Import
+            </button>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={importKeymapFile}
+            />
+          </div>
+          <div className="absolute top-2 right-2 flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => stepZoom(-1)}
+              title="Zoom out"
+              className="h-7 w-7 rounded bg-base-100 hover:bg-base-200 flex items-center justify-center shadow-sm"
+            >
+              <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            <select
+              aria-label="Zoom"
+              className="h-7 rounded px-1.5 bg-base-100 text-[11px] shadow-sm cursor-pointer"
+              value={keymapScale}
+              onChange={(e) => {
+                const value = deserializeLayoutZoom(e.target.value);
+                setKeymapScale(value);
+                if (value === "auto") setPan({ x: 0, y: 0 });
+              }}
+            >
+              <option value="auto">Auto</option>
+              <option value={0.25}>25%</option>
+              <option value={0.5}>50%</option>
+              <option value={0.75}>75%</option>
+              <option value={1}>100%</option>
+              <option value={1.25}>125%</option>
+              <option value={1.5}>150%</option>
+              <option value={2}>200%</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => stepZoom(1)}
+              title="Zoom in"
+              className="h-7 w-7 rounded bg-base-100 hover:bg-base-200 flex items-center justify-center shadow-sm"
+            >
+              <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={resetView}
+              title="Reset zoom and pan"
+              className="h-7 w-7 rounded bg-base-100 hover:bg-base-200 flex items-center justify-center shadow-sm"
+            >
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       )}
       {keymap && selectedBinding && (
