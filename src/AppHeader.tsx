@@ -12,7 +12,16 @@ import { useModalRef } from "./misc/useModalRef";
 import { LockStateContext } from "./rpc/LockStateContext";
 import { LockState } from "@zmkfirmware/zmk-studio-ts-client/core";
 import { ConnectionContext } from "./rpc/ConnectionContext";
-import { ChevronDown, Globe, Undo2, Redo2, Save, Trash2 } from "lucide-react";
+import {
+  ChevronDown,
+  Globe,
+  Keyboard,
+  LayoutGrid,
+  Undo2,
+  Redo2,
+  Save,
+  Trash2,
+} from "lucide-react";
 import { Tooltip } from "./misc/Tooltip";
 import { GenericModal } from "./GenericModal";
 import {
@@ -22,8 +31,12 @@ import {
   isKeycapLayoutId,
 } from "./keyboard/keycap-layouts";
 
+export type AppViewMode = "keymap" | "keytest";
+
 export interface AppHeaderProps {
   connectedDeviceLabel?: string;
+  activeView?: AppViewMode;
+  onViewChange?: (view: AppViewMode) => void;
   keycapLayout?: KeycapLayoutId;
   onKeycapLayoutChange?: (layout: KeycapLayoutId) => void;
   onSave?: () => void | Promise<void>;
@@ -38,6 +51,8 @@ export interface AppHeaderProps {
 
 export const AppHeader = ({
   connectedDeviceLabel,
+  activeView = "keymap",
+  onViewChange,
   keycapLayout = "us",
   onKeycapLayoutChange,
   canRedo,
@@ -76,13 +91,46 @@ export const AppHeader = ({
 
   return (
     <header className="top-0 left-0 right-0 grid grid-cols-[1fr_auto_1fr] items-center justify-between h-10 max-w-full">
-      <div className="flex px-3 items-center gap-1">
-        <img
-          src={`${import.meta.env.BASE_URL}zmk.svg`}
-          alt="ZMK Logo"
-          className="h-8 rounded"
-        />
-        <p>Studio</p>
+      <div className="flex px-3 items-center gap-2">
+        <div className="flex items-center gap-1">
+          <img
+            src={`${import.meta.env.BASE_URL}zmk.svg`}
+            alt="ZMK Logo"
+            className="h-8 rounded"
+          />
+          <p>Studio</p>
+        </div>
+        {onViewChange && (
+          <nav
+            aria-label="Workspace View"
+            className="inline-flex items-center rounded bg-base-200 p-0.5 ml-1"
+          >
+            <button
+              type="button"
+              onClick={() => onViewChange("keymap")}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium transition-colors ${
+                activeView === "keymap"
+                  ? "bg-base-100 shadow-sm text-base-content"
+                  : "opacity-70 hover:opacity-100"
+              }`}
+            >
+              <LayoutGrid className="w-3 h-3" aria-hidden="true" />
+              Keymap
+            </button>
+            <button
+              type="button"
+              onClick={() => onViewChange("keytest")}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium transition-colors ${
+                activeView === "keytest"
+                  ? "bg-base-100 shadow-sm text-base-content"
+                  : "opacity-70 hover:opacity-100"
+              }`}
+            >
+              <Keyboard className="w-3 h-3" aria-hidden="true" />
+              Key Test
+            </button>
+          </nav>
+        )}
       </div>
       <GenericModal ref={showSettingsRef} className="max-w-[50vw]">
         <h2 className="my-2 text-lg">Restore Stock Settings</h2>

@@ -62,6 +62,30 @@ const DEMO_HID_KEYS = [
   hid_usage_from_page_and_id(12, 233), // Vol+
 ];
 
+const DEMO_CONTACT_KEYS = [
+  hid_usage_from_page_and_id(12, 394), // AL Email Reader
+  hid_usage_from_page_and_id(12, 397), // AL Contacts/Address Book
+  hid_usage_from_page_and_id(12, 398), // AL Calendar/Schedule
+  hid_usage_from_page_and_id(12, 402), // AL Calculator
+  hid_usage_from_page_and_id(12, 406), // AL Internet Browser
+  hid_usage_from_page_and_id(12, 547), // AC Home
+  hid_usage_from_page_and_id(12, 548), // AC Back
+  hid_usage_from_page_and_id(12, 549), // AC Forward
+  hid_usage_from_page_and_id(12, 551), // AC Refresh
+  hid_usage_from_page_and_id(12, 1280), // Contact Edited
+  hid_usage_from_page_and_id(12, 1281), // Contact Added
+  hid_usage_from_page_and_id(12, 1285), // Contact First Name
+  hid_usage_from_page_and_id(12, 1286), // Contact Last Name
+  hid_usage_from_page_and_id(12, 1288), // Contact Phone Personal
+  hid_usage_from_page_and_id(12, 1289), // Contact Phone Business
+  hid_usage_from_page_and_id(12, 1290), // Contact Phone Mobile
+  hid_usage_from_page_and_id(12, 1292), // Contact Phone Fax
+  hid_usage_from_page_and_id(12, 1294), // Contact Email Personal
+  hid_usage_from_page_and_id(12, 1295), // Contact Email Business
+  hid_usage_from_page_and_id(12, 1297), // Contact Email Main
+  hid_usage_from_page_and_id(12, 1298), // Contact Speed Dial
+];
+
 const Showcase = () => {
   const [layout, setLayout] = useState<KeycapLayoutId>("de");
   return (
@@ -103,6 +127,17 @@ const Showcase = () => {
         </div>
         <div className="flex flex-wrap gap-1">
           {DEMO_HID_KEYS.map((u, i) => (
+            <Key key={i} width={1} height={1} oneU={48} header="Key Press">
+              <BehaviorKeyContent
+                behaviorDisplayName="Key Press"
+                param1={u}
+                param2={0}
+              />
+            </Key>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-1">
+          {DEMO_CONTACT_KEYS.map((u, i) => (
             <Key key={i} width={1} height={1} oneU={48} header="Key Press">
               <BehaviorKeyContent
                 behaviorDisplayName="Key Press"

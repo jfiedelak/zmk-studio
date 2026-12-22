@@ -23,6 +23,7 @@ export interface ConnectModalProps {
   open?: boolean;
   transports: TransportFactory[];
   onTransportCreated: (t: RpcTransport) => void;
+  onOpenKeyTester?: () => void;
 }
 
 function deviceList(
@@ -277,6 +278,7 @@ export const ConnectModal = ({
   open,
   transports,
   onTransportCreated,
+  onOpenKeyTester,
 }: ConnectModalProps) => {
   const dialog = useModalRef(open || false, false, false);
 
@@ -288,6 +290,17 @@ export const ConnectModal = ({
       {haveTransports
         ? connectOptions(transports, onTransportCreated, open)
         : noTransportsOptionsPrompt()}
+      {onOpenKeyTester && (
+        <div className="mt-3 pt-3 border-t border-base-300 flex justify-end">
+          <button
+            type="button"
+            onClick={onOpenKeyTester}
+            className="px-3 py-1.5 rounded text-[12px] font-medium bg-base-200 hover:bg-base-300 transition-colors"
+          >
+            Open Key Tester
+          </button>
+        </div>
+      )}
     </GenericModal>
   );
 };

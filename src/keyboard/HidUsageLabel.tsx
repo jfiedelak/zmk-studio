@@ -1,71 +1,25 @@
 import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
-  Play,
-  SkipBack,
-  SkipForward,
-  Sun,
-  SunDim,
-  Volume1,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
-import {
   hid_usage_get_labels,
   hid_usage_page_and_id_from_usage,
 } from "../hid-usages";
 import { useKeycapLayout } from "./KeycapLayoutContext";
 import { getKeycapLayoutOverride } from "./keycap-layouts";
+import { renderHidUsageVisual } from "./hid-usage-icons";
 
 export interface HidUsageLabelProps {
   hid_usage: number;
 }
 
-function remove_prefix(s?: string) {
-  return s?.replace(/^Keyboard /, "");
-}
-
-function renderUsageIcon(page: number, id: number) {
-  const cls = "w-4 h-4 stroke-[2] shrink-0";
-  if (page === 7) {
-    switch (id) {
-      case 79:
-        return <ArrowRight className={cls} aria-label="Right Arrow" />;
-      case 80:
-        return <ArrowLeft className={cls} aria-label="Left Arrow" />;
-      case 81:
-        return <ArrowDown className={cls} aria-label="Down Arrow" />;
-      case 82:
-        return <ArrowUp className={cls} aria-label="Up Arrow" />;
-      default:
-        return null;
-    }
-  }
-  if (page === 12) {
-    switch (id) {
-      case 111:
-        return <Sun className={cls} aria-label="Brightness Up" />;
-      case 112:
-        return <SunDim className={cls} aria-label="Brightness Down" />;
-      case 181:
-        return <SkipForward className={cls} aria-label="Next Track" />;
-      case 182:
-        return <SkipBack className={cls} aria-label="Previous Track" />;
-      case 205:
-        return <Play className={cls} aria-label="Play / Pause" />;
-      case 226:
-        return <VolumeX className={cls} aria-label="Mute" />;
-      case 233:
-        return <Volume2 className={cls} aria-label="Volume Up" />;
-      case 234:
-        return <Volume1 className={cls} aria-label="Volume Down" />;
-      default:
-        return null;
-    }
-  }
-  return null;
+function clean_label(s?: string): string {
+  if (!s) return "";
+  return s
+    .replace(/^Keyboard /, "")
+    .replace(/^Application Launch /, "")
+    .replace(/^Application Control /, "")
+    .replace(/^Media Select /, "")
+    .replace(/^AL /, "")
+    .replace(/^AC /, "")
+    .replace(/^Consumer /, "");
 }
 
 export const HidUsageLabel = ({ hid_usage }: HidUsageLabelProps) => {
@@ -75,9 +29,12 @@ export const HidUsageLabel = ({ hid_usage }: HidUsageLabelProps) => {
   // TODO: Do something with implicit mods!
   const page = rawPage & 0xff;
 
-  const icon = renderUsageIcon(page, id);
-  if (icon) {
-    return icon;
+  const labels = hid_usage_get_labels(page, id);
+  const fullName = labels.long || labels.med || labels.short || "";
+
+  const visual = renderHidUsageVisual(page, id, fullName);
+  if (visual) {
+    return visual;
   }
 
   const override = getKeycapLayoutOverride(keycapLayout, page, id);
@@ -110,7 +67,7 @@ export const HidUsageLabel = ({ hid_usage }: HidUsageLabelProps) => {
     return (
       <span
         key={keycapLayout}
-        className="text-[12px] font-medium leading-none select-none"
+        className="text-[12px] font-medium leading-none select-none max-w-full px-0.5 truncate"
         aria-label={override.long || override.med || override.short}
         title={override.long || override.med || override.short}
       >
@@ -119,17 +76,29 @@ export const HidUsageLabel = ({ hid_usage }: HidUsageLabelProps) => {
     );
   }
 
-  const labels = hid_usage_get_labels(page, id);
+  const shortText = clean_label(labels.short);
+  // Prevent long unmapped HID names from overflowing 1u keycap borders.
+  if (shortText.length > 5) {
+    return (
+      <span
+        key={keycapLayout}
+        className="text-[8px] leading-[1.08] font-medium text-center max-w-full px-0.5 overflow-hidden break-words line-clamp-2 select-none"
+        title={fullName}
+        aria-label={fullName}
+      >
+        {shortText}
+      </span>
+    );
+  }
 
   return (
     <span
       key={keycapLayout}
-      className="@[10em]:before:content-[attr(data-long-content)] @[6em]:before:content-[attr(data-med-content)] before:content-[attr(aria-label)]"
-      aria-label={remove_prefix(labels.short)}
-      data-med-content={remove_prefix(labels.med || labels.short)}
-      data-long-content={remove_prefix(
-        labels.long || labels.med || labels.short
-      )}
+      className="max-w-full px-0.5 truncate @[10em]:before:content-[attr(data-long-content)] @[6em]:before:content-[attr(data-med-content)] before:content-[attr(aria-label)]"
+      title={fullName}
+      aria-label={shortText}
+      data-med-content={clean_label(labels.med || labels.short)}
+      data-long-content={clean_label(labels.long || labels.med || labels.short)}
     />
   );
 };

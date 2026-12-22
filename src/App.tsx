@@ -1,4 +1,4 @@
-import { AppHeader } from "./AppHeader";
+import { AppHeader, AppViewMode } from "./AppHeader";
 
 import { create_rpc_connection } from "@zmkfirmware/zmk-studio-ts-client";
 import { call_rpc } from "./rpc/logging";
@@ -20,6 +20,7 @@ import {
   list_devices as serial_list_devices,
 } from "./tauri/serial";
 import Keyboard from "./keyboard/Keyboard";
+import { KeyTester } from "./keyboard/KeyTester";
 import { UndoRedoContext, useUndoRedo } from "./undoRedo";
 import { usePub, useSub } from "./usePubSub";
 import { LockState } from "@zmkfirmware/zmk-studio-ts-client/core";
@@ -178,6 +179,7 @@ function App() {
   const [doIt, undo, redo, canUndo, canRedo, reset] = useUndoRedo();
   const [showAbout, setShowAbout] = useState(false);
   const [showLicenseNotice, setShowLicenseNotice] = useState(false);
+  const [activeView, setActiveView] = useState<AppViewMode>("keymap");
   const [connectionAbort, setConnectionAbort] = useState(new AbortController());
   const [keycapLayout, setKeycapLayout] = useLocalStorageState<KeycapLayoutId>(
     "keycapLayout",
@@ -302,9 +304,10 @@ function App() {
           <KeycapLayoutContext.Provider value={keycapLayout}>
             <UnlockModal />
             <ConnectModal
-              open={!conn.conn}
+              open={!conn.conn && activeView === "keymap"}
               transports={TRANSPORTS}
               onTransportCreated={onConnect}
+              onOpenKeyTester={() => setActiveView("keytest")}
             />
             <AboutModal open={showAbout} onClose={() => setShowAbout(false)} />
             <LicenseNoticeModal
@@ -314,6 +317,8 @@ function App() {
             <div className="bg-base-100 text-base-content h-full max-h-[100vh] w-full max-w-[100vw] inline-grid grid-cols-[auto] grid-rows-[auto_1fr_auto] overflow-hidden">
               <AppHeader
                 connectedDeviceLabel={connectedDeviceName}
+                activeView={activeView}
+                onViewChange={setActiveView}
                 keycapLayout={keycapLayout}
                 onKeycapLayoutChange={setKeycapLayout}
                 canUndo={canUndo}
@@ -325,7 +330,7 @@ function App() {
                 onDisconnect={disconnect}
                 onResetSettings={resetSettings}
               />
-              <Keyboard />
+              {activeView === "keytest" ? <KeyTester /> : <Keyboard />}
               <AppFooter
                 onShowAbout={() => setShowAbout(true)}
                 onShowLicenseNotice={() => setShowLicenseNotice(true)}
