@@ -71,6 +71,10 @@ export const Key = ({
   onClick,
   children,
 }: PropsWithChildren<KeyProps>) => {
+  if (width <= 0 || height <= 0) {
+    return null;
+  }
+
   const pixelWidth = width * oneU - 2;
   const pixelHeight = height * oneU - 2;
 

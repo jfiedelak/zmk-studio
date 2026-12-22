@@ -9,6 +9,8 @@ import {
   PhysicalLayout as PhysicalLayoutComp,
 } from "./PhysicalLayout";
 import { BehaviorKeyContent } from "./BehaviorIcons";
+import { useKeycapLayout } from "./KeycapLayoutContext";
+import { KEYCAP_LAYOUTS } from "./keycap-layouts";
 
 type BehaviorMap = Record<number, GetBehaviorDetailsResponse>;
 
@@ -82,8 +84,67 @@ export const Keymap = ({
   selectedKeyPosition,
   onKeyPositionClicked,
 }: KeymapProps) => {
+  const keycapLayout = useKeycapLayout();
+  const forceAnsiVisual = KEYCAP_LAYOUTS[keycapLayout].physicalForm === "ansi";
+
   if (!keymap.layers[selectedLayerIndex]) {
     return <></>;
+  }
+
+  // Detect ISO Enter / neighbor indices so selecting an ANSI overlay visually
+  // displays ANSI Enter, Backslash, and wide Left Shift without altering RPC.
+  const isoEnterIdx = forceAnsiVisual
+    ? layout.keys.findIndex((_, i) => computeIsoNotchLeft(layout.keys, i) !== undefined)
+    : -1;
+  const isoEnterKey = isoEnterIdx >= 0 ? layout.keys[isoEnterIdx] : undefined;
+  const isoEnterNotch =
+    isoEnterIdx >= 0 ? computeIsoNotchLeft(layout.keys, isoEnterIdx) : undefined;
+
+  let ansiEnterSubstituteIdx = -1;
+  if (isoEnterKey) {
+    const lowerMidY = isoEnterKey.y + isoEnterKey.height * 0.75;
+    let bestRight = -1;
+    layout.keys.forEach((o, idx) => {
+      if (idx === isoEnterIdx || (o.r || 0) !== 0) return;
+      const right = o.x + o.width;
+      if (right <= isoEnterKey.x + 1 && o.y <= lowerMidY && o.y + o.height >= lowerMidY) {
+        if (right > bestRight) {
+          bestRight = right;
+          ansiEnterSubstituteIdx = idx;
+        }
+      }
+    });
+  }
+
+  // Detect ISO split Left Shift + NUBS (e.g. w=125 + w=100 on bottom letter row)
+  const maxKeyY = layout.keys.reduce((m, k) => Math.max(m, k.y), 0);
+  let ansiLShiftIdx = -1;
+  let ansiHiddenNubsIdx = -1;
+  if (forceAnsiVisual) {
+    layout.keys.forEach((k, idx) => {
+      if (
+        (k.r || 0) !== 0 ||
+        k.x !== 0 ||
+        k.y >= maxKeyY - 20 ||
+        k.width < 115 ||
+        k.width > 140
+      ) {
+        return;
+      }
+      const nubsIdx = layout.keys.findIndex(
+        (o, j) =>
+          j !== idx &&
+          (o.r || 0) === 0 &&
+          Math.abs(o.y - k.y) <= 5 &&
+          Math.abs(o.x - (k.x + k.width)) <= 5 &&
+          o.width >= 90 &&
+          o.width <= 110
+      );
+      if (nubsIdx >= 0) {
+        ansiLShiftIdx = idx;
+        ansiHiddenNubsIdx = nubsIdx;
+      }
+    });
   }
 
   const positions = layout.keys.map((k, i) => {
@@ -101,26 +162,56 @@ export const Keymap = ({
 
     const binding = keymap.layers[selectedLayerIndex].bindings[i];
     const behaviorDisplayName = behaviors[binding.behaviorId]?.displayName;
-    const isoNotchLeft = computeIsoNotchLeft(layout.keys, i);
+    let x = k.x / 100.0;
+    const y = k.y / 100.0;
+    let width = k.width / 100.0;
+    let height = k.height / 100.0;
+    let isoNotchLeft = forceAnsiVisual ? undefined : computeIsoNotchLeft(layout.keys, i);
+
+    if (forceAnsiVisual && isoEnterKey && isoEnterNotch !== undefined) {
+      if (i === isoEnterIdx) {
+        // Visually morph upper half of ISO Enter into ANSI Backslash slot
+        x = k.x / 100.0 - isoEnterNotch;
+        width = k.width / 100.0 + isoEnterNotch;
+        height = k.height / 200.0;
+        isoNotchLeft = undefined;
+      } else if (i === ansiEnterSubstituteIdx) {
+        // Visually widen the key left of ISO Enter (# / NUHS) into ANSI Enter
+        width = (isoEnterKey.x + isoEnterKey.width - k.x) / 100.0;
+      }
+    }
+
+    if (forceAnsiVisual && ansiLShiftIdx >= 0 && ansiHiddenNubsIdx >= 0) {
+      if (i === ansiLShiftIdx) {
+        width = (k.width + layout.keys[ansiHiddenNubsIdx].width) / 100.0;
+      } else if (i === ansiHiddenNubsIdx) {
+        // Hide visually by collapsing to 0 size (preserves key index mapping!)
+        width = 0;
+        height = 0;
+      }
+    }
 
     return {
       id: `${keymap.layers[selectedLayerIndex].id}-${i}`,
       header: behaviorDisplayName || "Unknown",
-      x: k.x / 100.0,
-      y: k.y / 100.0,
-      width: k.width / 100,
-      height: k.height / 100.0,
+      x,
+      y,
+      width,
+      height,
       r: (k.r || 0) / 100.0,
       rx: (k.rx || 0) / 100.0,
       ry: (k.ry || 0) / 100.0,
       isoNotchLeft,
-      children: (
-        <BehaviorKeyContent
-          behaviorDisplayName={behaviorDisplayName}
-          param1={binding.param1}
-          param2={binding.param2}
-        />
-      ),
+      children:
+        width === 0 ? (
+          <></>
+        ) : (
+          <BehaviorKeyContent
+            behaviorDisplayName={behaviorDisplayName}
+            param1={binding.param1}
+            param2={binding.param2}
+          />
+        ),
     };
   });
 
