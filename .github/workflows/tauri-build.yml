@@ -3,6 +3,8 @@ name: "tauri-build"
 on:
   workflow_dispatch:
   push:
+    tags:
+      - "v*"
   release:
     types: [published]
 
@@ -31,45 +33,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: install dependencies (ubuntu only)
-        if: matrix.platform == 'ubuntu-24.04' || matrix.platform == 'ubuntu-24.04-arm' # This must match the platform value defined above.
+      - name: Install dependencies (Ubuntu only)
+        if: matrix.platform == 'ubuntu-24.04' || matrix.platform == 'ubuntu-24.04-arm'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libappindicator3-dev librsvg2-dev libudev-dev patchelf \
-            libwebkit2gtk-4.1-0=2.44.0-2 \
-            libwebkit2gtk-4.1-dev=2.44.0-2 \
-            libjavascriptcoregtk-4.1-0=2.44.0-2 \
-            libjavascriptcoregtk-4.1-dev=2.44.0-2 \
-            gir1.2-javascriptcoregtk-4.1=2.44.0-2 \
-            gir1.2-webkit2-4.1=2.44.0-2
+          sudo apt-get install -y \
+            libappindicator3-dev \
+            librsvg2-dev \
+            libudev-dev \
+            patchelf \
+            libwebkit2gtk-4.1-0 \
+            libwebkit2gtk-4.1-dev \
+            libjavascriptcoregtk-4.1-0 \
+            libjavascriptcoregtk-4.1-dev \
+            gir1.2-javascriptcoregtk-4.1 \
+            gir1.2-webkit2-4.1
 
-      - name: Get release
-        id: get_release
-        if: github.event_name == 'release'
-        uses: bruceadams/get-release@v1.3.2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: install dependencies (windows only)
-        if: matrix.platform == 'windows-latest'
-        run: |
-          nuget.exe install Microsoft.Trusted.Signing.Client -Version 1.0.53 -x
-
-      - name: Set up Windows Kit into PATH (windows only)
-        if: matrix.platform == 'windows-latest'
-        run: |
-          echo "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.0.26100.0\x64\" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-
-      - name: setup node
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: lts/*
-          cache: "npm" # Set this to npm, yarn or pnpm.
+          node-version: "20"
+          cache: "npm"
 
-      - name: install Rust stable
-        uses: dtolnay/rust-toolchain@stable # Set this to dtolnay/rust-toolchain@nightly
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
         with:
-          # Those targets are only used on macos runners so it's in an `if` to slightly speed up windows and linux builds.
           targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - name: Rust cache
@@ -77,34 +65,48 @@ jobs:
         with:
           workspaces: "./src-tauri -> target"
 
-      - name: install frontend dependencies
-        # If you don't have `beforeBuildCommand` configured you may want to build your frontend here too.
+      - name: Install frontend dependencies
         run: npm ci
 
-      - uses: azure/login@v2
-        if: matrix.platform == 'windows-latest'
-        with:
-          enable-AzPSSession: true
-          creds: '{"clientId":"${{ secrets.AZURE_CLIENT_ID }}","clientSecret":"${{ secrets.AZURE_CLIENT_SECRET }}","subscriptionId":"${{ secrets.AZURE_SUBSCRIPTION_ID }}","tenantId":"${{ secrets.AZURE_TENANT_ID }}"}'
-
-      - uses: tauri-apps/tauri-action@v0
-        name: build
+      - name: Build and attach Tauri bundles (unsigned)
+        uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
         with:
-          releaseId: ${{ steps.get_release.outputs.id }}
+          tagName: v__VERSION__
+          releaseName: "ZMK Studio Custom v__VERSION__"
+          releaseBody: |
+            ## ZMK Studio Custom v0.4.0
+
+            Extended fork of [`zmkfirmware/zmk-studio`](https://github.com/zmkfirmware/zmk-studio) (based on upstream `v0.3.1` + main through `1bb6bb8`), with unsigned desktop builds for **Windows (`.exe` / `.msi`)**, **macOS Universal (`.dmg` / `.app`, ad-hoc signed)**, and **Linux (`x64` & `arm64`, `.AppImage` / `.deb`)**.
+
+            **Live Web App:** https://jfiedelak.github.io/zmk-studio/
+
+            ### Upstream PRs / Issues Incorporated / Inspired By
+            - **#182** — Release failed connections immediately (`AbortController` + stream cleanup on first RPC timeout)
+            - **#183** — Remembered USB devices (`navigator.serial.getPorts()`) with auto-detected **`ZMK Studio`** vs. **`Debug / No RPC`** labels & forget (`port.forget()`) trash button
+            - **#135** — Show `Layer-Tap` and `Mod-Tap` Hold + Tap details on keys
+            - **#159** — VIA-style Grid Picker for HID Usages (extended to **all** constant-value behaviors with a **Grid | List** toggle)
+            - **#179 / #171** — Portable keymap **JSON Export & Import**
+            - **#116** — Zoom **`-` / `+` / `Auto` / Reset** controls and drag-pan viewport
+            - **Upstream commits merged since `v0.3.1`:** `#132` (layer rerendering), `#141` (key layout/animation refactor), `#145` (Linux arm64 build), `#146` ("Unnamed device"), `#157` (key headers in resting state), `#170` (copyright year 2026), `#175` (explicit zero rotation origin), `#176` (Firefox hover fix)
+
+            ### Custom Fork Enhancements (`2ddbe6e..HEAD`)
+            - **VIA-style Keycap Layout Overlay (visual only, `localStorage`):** `US (ANSI)`, `US (macOS)`, `Deutsch (ISO-DE)`, `Deutsch (macOS)`, `UK (ISO-GB)`, `Français (AZERTY)`, `Español (ISO-ES)`, `Nordic (ISO)` — plus automatic visual ANSI/ISO shape switching in both **Keymap** and **Key Tester**.
+            - **Built-in Live Key Tester:** Works with any USB/BLE/2.4 GHz keyboard without a ZMK Studio RPC connection (accessible from Connect modal or header **Keymap | Key Test** switch).
+            - **Realistic L-shaped ISO Enter Key:** Dynamically computed from neighboring keys (`0.20u` on Womier SK75 / Rainy 75, `0.25u` on standard ISO) with crisp hover border.
+            - **Offline Icons & Overflow Protection (`lucide-react` + inline SVG):** Custom **`2.4G`** SVG badge (`&rf_24g`, `OUT_24G`), Bluetooth profiles (`&bt_sel_ble`, `&bt`, `OUT_BLE`), `RGB & Battery`, `Matter/Thread Switch` (`&matter_btn`), arrows, media, and **Contact / AL / AC** category icons with 2-line clamping and full hover tooltips.
+            - **GitHub Pages CI & Documentation:** Relative `base: "./"` Vite config, `.github/workflows/pages.yml` with `GITHUB_TOKEN` + fallback in `generate-release-data.js`, and README screenshot galleries.
+
+            ### Unsigned Build Notes
+            - **Windows:** SmartScreen may warn on first run — click **More info → Run anyway**.
+            - **macOS:** Ad-hoc signed — on first launch right-click **Open** (or run `xattr -cr "/Applications/ZMK Studio.app"`).
+          releaseDraft: false
+          prerelease: false
           args: ${{ matrix.args }}
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
         with:
           name: zmk-studio-${{ matrix.name }}
           path: |
@@ -114,10 +116,3 @@ jobs:
             src-tauri/target/*/release/bundle/**/*.app
             src-tauri/target/release/bundle/**/*.msi
             src-tauri/target/release/bundle/**/*.exe
-  deploy-netlify:
-    if: github.event_name == 'release'
-    needs: publish-tauri
-    runs-on: ubuntu-latest
-    steps:
-      - name: Deploy to Netlify
-        run: curl -X POST -d '{}' ${{ secrets.NETLIFY_DEPLOY_HOOK }}
