@@ -4,6 +4,20 @@ Live Web App: **[https://jfiedelak.github.io/zmk-studio/](https://jfiedelak.gith
 
 Extended fork of **[`zmkfirmware/zmk-studio`](https://github.com/zmkfirmware/zmk-studio)** (Apache-2.0), tailored for **Womier SK75 / Rainy 75 Pro** and multi-layout keyboards while remaining 100% compatible with standard ZMK Studio RPC devices.
 
+## Screenshots
+
+| ISO-DE Overlay & L-Shaped ISO Enter | ANSI Overlay (`US (ANSI)`) |
+|---|---|
+| ![ISO-DE Overlay](docs/images/iso-de-overlay.png) | ![ANSI Overlay](docs/images/ansi-overlay.png) |
+
+| Grid / List Picker & Custom Icons | Built-in Key Tester |
+|---|---|
+| ![Grid Picker and Symbols](docs/images/grid-picker-symbols.png) | ![Key Tester](docs/images/key-tester.png) |
+
+| Remembered USB Ports & Auto-Label | Web Tools Hub Integration |
+|---|---|
+| ![Remembered USB Devices](docs/images/remembered-devices.png) | ![Web Tools Hub](docs/images/webtools-hub.png) |
+
 ## Enhancements
 
 - **VIA-style Keycap Layout Overlay (visual only, persisted in `localStorage`):**
