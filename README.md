@@ -18,6 +18,10 @@ Extended fork of **[`zmkfirmware/zmk-studio`](https://github.com/zmkfirmware/zmk
 |---|---|
 | ![Remembered USB Devices](docs/images/remembered-devices.png) | ![Web Tools Hub](docs/images/webtools-hub.png) |
 
+| `Output Selection` (`2.4GHz`) | `RGB & Battery` | `Matter / Thread Switch` |
+|---|---|---|
+| ![Output Selection](docs/images/output-selection.png) | ![RGB and Battery](docs/images/rgb-battery.png) | ![Thread Switch](docs/images/thread-switch.png) |
+
 ## Enhancements
 
 - **VIA-style Keycap Layout Overlay (visual only, persisted in `localStorage`):**
